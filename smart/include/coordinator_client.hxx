@@ -12,6 +12,7 @@
 
 #include "coordinator.grpc.pb.h"
 #include "coordinator.pb.h"
+#include "tls_config.hxx"
 
 // Safe structure to hold routing info (not owned by gRPC)
 struct CoordinatorRoutingInfo {
@@ -28,7 +29,11 @@ struct CoordinatorRoutingInfo {
 class CoordinatorClient {
 public:
     CoordinatorClient();
+    explicit CoordinatorClient(TlsConfig tls);
     ~CoordinatorClient();
+
+    // TLS для каналов к координаторам (вызывать до первого RPC)
+    void setTlsConfig(TlsConfig tls);
 
     // Async provideGlobalRoutingInfo against the given coordinator target ("host:port").
     // Returns safe copy of data (not owned by gRPC).
@@ -65,6 +70,7 @@ private:
     std::string active_target_;
     std::shared_ptr<grpc::Channel> channel_;
     std::shared_ptr<coordinator::CoordinatorService::Stub> stub_;
+    TlsConfig tls_;
     std::atomic<bool> shutdown_{false};
     grpc::CompletionQueue cq_;
     std::jthread cq_thread_;

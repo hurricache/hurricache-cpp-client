@@ -34,6 +34,7 @@ add_library(hurricache_common STATIC
         src/hashes.cxx
         src/utils.cxx
         src/compression.cxx
+        src/tls_config.cxx
 )
 
 target_compile_features(hurricache_common PUBLIC cxx_std_23)

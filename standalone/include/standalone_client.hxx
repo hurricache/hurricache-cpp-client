@@ -9,6 +9,7 @@
 #include <thread>
 
 #include "types.hxx"
+#include "tls_config.hxx"
 
 // Expected types/structures (from project context)
 
@@ -17,7 +18,7 @@ class FastCacheStandaloneClient {
 public:
     // Constructors
     FastCacheStandaloneClient(const std::string &host, int32_t port, std::chrono::milliseconds timeout,
-                              int32_t defaultCompressionThreshold = 1024);
+                              int32_t defaultCompressionThreshold = 1024, const TlsConfig &tls = {});
 
     FastCacheStandaloneClient(const std::string &host, int32_t port, std::chrono::milliseconds timeout);
 

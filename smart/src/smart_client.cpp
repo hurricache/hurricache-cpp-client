@@ -309,7 +309,8 @@ FastCacheSmartClient::FastCacheSmartClient(
     std::chrono::milliseconds ttl,
     int32_t client_id,
     std::chrono::milliseconds timeout,
-    int32_t defaultCompressionThreshold)
+    int32_t defaultCompressionThreshold,
+    const TlsConfig &tls)
     : coordinator_addresses_(std::move(coordinators)),
       coordinator_client_(std::make_unique<CoordinatorClient>()),
       routing_table_(std::make_unique<RoutingTable>()),
@@ -317,6 +318,9 @@ FastCacheSmartClient::FastCacheSmartClient(
       default_ttl_(ttl),
       default_client_id_(client_id),
       compression_threshold_(defaultCompressionThreshold) {
+
+    channel_config_.tls = tls;
+    coordinator_client_->setTlsConfig(tls);
 
     if (coordinator_addresses_.empty()) {
         throw std::invalid_argument("Coordinator addresses list cannot be empty");

@@ -33,7 +33,8 @@ public:
                         std::chrono::milliseconds ttl = std::chrono::milliseconds(0),
                         int32_t client_id = 0,
                         std::chrono::milliseconds timeout = std::chrono::milliseconds(0),
-                        int32_t defaultCompressionThreshold = 1024);
+                        int32_t defaultCompressionThreshold = 1024,
+                        const TlsConfig &tls = {});
 
     // Getters and metadata
     [[nodiscard]] std::string toString() const;

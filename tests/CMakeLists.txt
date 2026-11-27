@@ -22,9 +22,14 @@ target_include_directories(client_smoke_test PUBLIC
 
 
 # List operations test runner
+# test_runner.cxx вызывает все четыре набора (list/queue/vector/set),
+# поэтому impl-файлы нужны все — иначе undefined symbols при линковке
 add_executable(list_ops_test
     src/test_runner.cxx
     src/list_ops_test.cxx
+    src/test_queue_operations.cxx
+    src/test_vector_operations.cxx
+    src/test_set_operations.cxx
 )
 target_include_directories(list_ops_test PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -39,6 +44,8 @@ add_executable(queue_ops_test
     src/test_runner.cxx
     src/list_ops_test.cxx
     src/test_queue_operations.cxx
+    src/test_vector_operations.cxx
+    src/test_set_operations.cxx
 )
 target_include_directories(queue_ops_test PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

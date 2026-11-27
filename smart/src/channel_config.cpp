@@ -12,7 +12,7 @@ std::shared_ptr<FastCacheStandaloneClient> createSimpleClient(
     grpc::ChannelArguments args;
     args.SetMaxReceiveMessageSize(config.max_inbound_message_size);
 
-    auto channel = grpc::CreateCustomChannel(target, grpc::InsecureChannelCredentials(), args);
+    auto channel = grpc::CreateCustomChannel(target, MakeTlsChannelCredentials(config.tls), args);
     return std::make_shared<FastCacheStandaloneClient>(
         channel, target, timeout, defaultCompressionThreshold);
 }

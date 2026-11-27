@@ -7,12 +7,13 @@
 // =========================================================================
 
 FastCacheStandaloneClient::FastCacheStandaloneClient(
-    const std::string &host, int32_t port, std::chrono::milliseconds timeout, int32_t defaultCompressionThreshold)
+    const std::string &host, int32_t port, std::chrono::milliseconds timeout, int32_t defaultCompressionThreshold,
+    const TlsConfig &tls)
     : defaultTimeout_(timeout),
       defaultCompressionThreshold_(defaultCompressionThreshold),
       target_(host + ":" + std::to_string(port)) {
     grpc::ChannelArguments args;
-    channel_ = grpc::CreateCustomChannel(target_, grpc::InsecureChannelCredentials(), args);
+    channel_ = grpc::CreateCustomChannel(target_, MakeTlsChannelCredentials(tls), args);
     asyncStub_ = hurricache::HurriCacheGrpcService::NewStub(channel_);
 
     completion_queue_thread_ = std::jthread([this] {

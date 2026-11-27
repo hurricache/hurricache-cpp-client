@@ -8,6 +8,15 @@ CoordinatorClient::CoordinatorClient() {
     cq_thread_ = std::jthread([this] { RunCompletionQueue(); });
 }
 
+CoordinatorClient::CoordinatorClient(TlsConfig tls) : tls_(std::move(tls)) {
+    cq_thread_ = std::jthread([this] { RunCompletionQueue(); });
+}
+
+void CoordinatorClient::setTlsConfig(TlsConfig tls) {
+    std::lock_guard<std::mutex> lock(channel_mutex_);
+    tls_ = std::move(tls);
+}
+
 CoordinatorClient::~CoordinatorClient() {
     shutdown();
 }
@@ -50,7 +59,7 @@ std::shared_ptr<coordinator::CoordinatorService::Stub> CoordinatorClient::ensure
     }
     stub_.reset();
     channel_.reset();
-    channel_ = grpc::CreateChannel(target, grpc::InsecureChannelCredentials());
+    channel_ = grpc::CreateChannel(target, MakeTlsChannelCredentials(tls_));
     stub_ = coordinator::CoordinatorService::NewStub(channel_);
     active_target_ = target;
     return stub_;

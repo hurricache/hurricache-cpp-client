@@ -1006,3 +1006,26 @@ For issues and questions:
 - Create an issue in the project repository
 - Check existing documentation in `/proto/` for gRPC service definitions
 - Review test suites in `/tests/src/` for usage examples
+
+## TLS
+
+`TlsConfig` (common/include/tls_config.hxx) describes client TLS settings with the same semantics as the server-side `tls` section:
+
+```cpp
+TlsConfig tls;
+tls.ca_file   = "/etc/hurricache/tls/ca.pem";          // verify server against this CA (no hostname check)
+tls.cert_file = "/etc/hurricache/tls/client-cert.pem"; // client certificate for mTLS
+tls.key_file  = "/etc/hurricache/tls/client-key.pem";
+
+FastCacheStandaloneClient client("192.168.0.123", 50000, std::chrono::seconds(1), 1024, tls);
+FastCacheSmartClient smart({"192.168.0.123:51000"}, std::chrono::milliseconds(0), 0,
+                           std::chrono::milliseconds(0), 1024, tls);
+```
+
+Rules (mirroring the server):
+
+- Empty `TlsConfig` — plaintext, as before.
+- `ca_file` set — the server chain is verified against this CA; hostname (CN/SAN) is **not** verified.
+- `ca_file` empty — encryption only, the server is not verified.
+- `cert_file`+`key_file` — client certificate for mTLS (mandatory when the server has `ca` configured); they must be set together.
+- `ChannelConfig::tls` carries TLS to shard channels; the smart client constructor applies it to the coordinator channel as well.
