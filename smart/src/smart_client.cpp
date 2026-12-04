@@ -1170,6 +1170,32 @@ std::future<std::vector<ValuePtr> > FastCacheSmartClient::streamElementInRangeUn
         });
 }
 
+std::future<std::vector<ValuePtr> > FastCacheSmartClient::getAndDeleteElementsInRangeUnordered(
+    const Key &key, const KeyHint *hint, ContainerType containerType,
+    uint64_t start, uint64_t end, bool reverse, int32_t clientId, std::chrono::milliseconds timeout) {
+    auto key_copy = copyKey(key);
+    auto hint_copy = resolveHint(key, hint);
+    const int32_t cid = effectiveClientId(clientId);
+    return execute<std::vector<ValuePtr> >(hint_copy,
+        [key_copy, hint_copy, containerType, start, end, reverse, cid, timeout](SharedClient c) {
+            return c->getAndDeleteElementsInRangeUnordered(*key_copy, hint_copy.get(), containerType, start, end, reverse, cid, timeout);
+        });
+}
+
+std::future<std::vector<ValuePtr> > FastCacheSmartClient::popQueueHead(
+    const Key &key, const KeyHint *hint, uint64_t count, int32_t clientId, std::chrono::milliseconds timeout) {
+    if (count < 1) {
+        throw std::invalid_argument("count must be positive");
+    }
+    auto key_copy = copyKey(key);
+    auto hint_copy = resolveHint(key, hint);
+    const int32_t cid = effectiveClientId(clientId);
+    return execute<std::vector<ValuePtr> >(hint_copy,
+        [key_copy, hint_copy, count, cid, timeout](SharedClient c) {
+            return c->popQueueHead(*key_copy, hint_copy.get(), count, cid, timeout);
+        });
+}
+
 std::future<std::vector<OrderedValuePtr> > FastCacheSmartClient::streamElementInRangeOrderedSet(
     const Key &key, const KeyHint *hint, uint64_t startWeight, uint64_t endWeight,
     bool reverse, int32_t clientId, std::chrono::milliseconds timeout) {

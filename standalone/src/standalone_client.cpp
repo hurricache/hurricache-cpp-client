@@ -589,6 +589,39 @@ std::future<std::vector<ValuePtr> > FastCacheStandaloneClient::streamElementInRa
         });
 }
 
+std::future<std::vector<ValuePtr> > FastCacheStandaloneClient::getAndDeleteElementsInRangeUnordered(
+    const Key &key, const KeyHint *hint,
+    ContainerType containerType,
+    uint64_t start, uint64_t end, bool reverse,
+    int32_t clientId,
+    std::chrono::milliseconds timeout) {
+    hurricache::KeyPositionRequest request;
+    *request.mutable_key() = buildKeyProto(key, hint, clientId);
+    request.set_pos(static_cast<uint64_t>(start));
+    request.set_end(static_cast<uint64_t>(end));
+    request.set_type(static_cast<hurricache::ContainerType>(containerType));
+    request.set_reverse(reverse);
+
+    return SendAsyncStreamRequest<FastCacheStandaloneClient,hurricache::KeyPositionRequest, hurricache::BatchValueResponse, std::vector<
+        ValuePtr> >(this,
+        request, timeout,
+        &hurricache::HurriCacheGrpcService::StubInterface::PrepareAsyncgetAndDeleteElementsInRange,
+        [](std::vector<ValuePtr> &result, hurricache::BatchValueResponse &chunk) {
+            for (int i = 0; i < chunk.value_unordered_size(); ++i) {
+                result.push_back(valueRequestToValue(chunk.value_unordered(i)));
+            }
+        });
+}
+
+std::future<std::vector<ValuePtr> > FastCacheStandaloneClient::popQueueHead(
+    const Key &key, const KeyHint *hint, uint64_t count,
+    int32_t clientId, std::chrono::milliseconds timeout) {
+    if (count < 1) {
+        throw std::invalid_argument("count must be positive");
+    }
+    return getAndDeleteElementsInRangeUnordered(key, hint, QUEUE, 0, count - 1, false, clientId, timeout);
+}
+
 std::future<std::vector<OrderedValuePtr> > FastCacheStandaloneClient::streamElementInRangeOrderedSet(
     const Key &key, const KeyHint *hint,
     uint64_t startWeight, uint64_t endWeight,

@@ -193,6 +193,19 @@ public:
         uint64_t start, uint64_t end, int32_t clientId = 0,
         std::chrono::milliseconds timeout = std::chrono::milliseconds(0));
 
+    // Атомарный pop-диапазон: стримит и удаляет элементы [start, end] (индексы от головы).
+    // reverse меняет только порядок выдачи, удаляемое множество не меняется.
+    [[nodiscard]] std::future<std::vector<ValuePtr> > getAndDeleteElementsInRangeUnordered(
+        const Key &key, const KeyHint *hint, ContainerType containerType,
+        uint64_t start, uint64_t end, bool reverse, int32_t clientId = 0,
+        std::chrono::milliseconds timeout = std::chrono::milliseconds(0));
+
+    // Батчевый FIFO-pop: забирает до count самых старых элементов очереди.
+    // count < 1 -> std::invalid_argument.
+    [[nodiscard]] std::future<std::vector<ValuePtr> > popQueueHead(
+        const Key &key, const KeyHint *hint, uint64_t count, int32_t clientId = 0,
+        std::chrono::milliseconds timeout = std::chrono::milliseconds(0));
+
     [[nodiscard]] std::future<std::vector<OrderedValuePtr> > streamElementInRangeOrderedSet(
         const Key &key, const KeyHint *hint, uint64_t startWeight,
         uint64_t endWeight, bool reverse, int32_t clientId = 0,

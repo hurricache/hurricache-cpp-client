@@ -525,6 +525,176 @@ static void testReadLockOnQueue(FastCacheStandaloneClient &client) {
     }
 }
 
+// =========================================================================
+// Batch range operations (pop N / peek window)
+// =========================================================================
+
+static std::vector<std::string> to_strings_and_free(std::vector<ValuePtr> values) {
+    std::vector<std::string> out;
+    out.reserve(values.size());
+    for (ValuePtr v : values) {
+        out.emplace_back(v->data, v->size);
+        delete v;
+    }
+    return out;
+}
+
+static std::vector<ValuePtr> make_initial(const std::string &prefix, int count) {
+    std::vector<ValuePtr> initial;
+    for (int i = 1; i <= count; ++i) {
+        initial.push_back(test_base::make_value(prefix + std::to_string(i)));
+    }
+    return initial;
+}
+
+static void testPopQueueHeadFifo(FastCacheStandaloneClient &client) {
+    std::cout << "  testPopQueueHeadFifo... ";
+    try {
+        Key key = test_base::make_key("popQueueHeadFifo");
+        if (client.existKey(key).get()) client.remove(key).get();
+        auto initial = make_initial("q", 10);
+        client.createQueue(key, nullptr, &initial).get();
+        free_content(initial);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+        auto popped = to_strings_and_free(client.popQueueHead(key, nullptr, 3).get());
+        assert((popped == std::vector<std::string>{"q1", "q2", "q3"}));
+
+        auto head = client.getHead(key).get();
+        assert(std::string(head->data, head->size) == "q4");
+        delete head;
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
+static void testPopQueueHeadDrains(FastCacheStandaloneClient &client) {
+    std::cout << "  testPopQueueHeadDrains... ";
+    try {
+        Key key = test_base::make_key("popQueueHeadDrains");
+        if (client.existKey(key).get()) client.remove(key).get();
+        auto initial = make_initial("d", 3);
+        client.createQueue(key, nullptr, &initial).get();
+        free_content(initial);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+        auto popped = to_strings_and_free(client.popQueueHead(key, nullptr, 10).get());
+        assert((popped == std::vector<std::string>{"d1", "d2", "d3"}));
+
+        auto head = client.getHead(key).get();
+        assert(head == nullptr);
+        delete head;
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
+static void testPopQueueHeadEmpty(FastCacheStandaloneClient &client) {
+    std::cout << "  testPopQueueHeadEmpty... ";
+    try {
+        Key key = test_base::make_key("popQueueHeadEmpty");
+        if (client.existKey(key).get()) client.remove(key).get();
+        client.createQueue(key).get();
+
+        auto popped = to_strings_and_free(client.popQueueHead(key, nullptr, 5).get());
+        assert(popped.empty());
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
+static void testPopQueueHeadInvalidCount(FastCacheStandaloneClient &client) {
+    std::cout << "  testPopQueueHeadInvalidCount... ";
+    try {
+        Key key = test_base::make_key("popQueueHeadInvalidCount");
+        if (client.existKey(key).get()) client.remove(key).get();
+        auto initial = make_initial("c", 2);
+        client.createQueue(key, nullptr, &initial).get();
+        free_content(initial);
+
+        bool thrown = false;
+        try {
+            client.popQueueHead(key, nullptr, 0);
+        } catch (const std::invalid_argument &) {
+            thrown = true;
+        }
+        assert(thrown);
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
+static void testPeekRangeQueue(FastCacheStandaloneClient &client) {
+    std::cout << "  testPeekRangeQueue... ";
+    try {
+        Key key = test_base::make_key("peekRangeQueue");
+        if (client.existKey(key).get()) client.remove(key).get();
+        auto initial = make_initial("p", 5);
+        client.createQueue(key, nullptr, &initial).get();
+        free_content(initial);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+        auto window = to_strings_and_free(
+            client.streamElementInRangeUnordered(key, nullptr, QUEUE, 1, 3).get());
+        assert((window == std::vector<std::string>{"p2", "p3", "p4"}));
+
+        // peek не удаляет: голова та же
+        auto head = client.getHead(key).get();
+        assert(std::string(head->data, head->size) == "p1");
+        delete head;
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
+static void testMidRangePopQueue(FastCacheStandaloneClient &client) {
+    std::cout << "  testMidRangePopQueue... ";
+    try {
+        Key key = test_base::make_key("midRangePopQueue");
+        if (client.existKey(key).get()) client.remove(key).get();
+        auto initial = make_initial("m", 6);
+        client.createQueue(key, nullptr, &initial).get();
+        free_content(initial);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+        auto popped = to_strings_and_free(
+            client.getAndDeleteElementsInRangeUnordered(key, nullptr, QUEUE, 2, 3, false).get());
+        assert((popped == std::vector<std::string>{"m3", "m4"}));
+
+        auto rest = to_strings_and_free(
+            client.streamElementInRangeUnordered(key, nullptr, QUEUE, 0, 3).get());
+        assert((rest == std::vector<std::string>{"m1", "m2", "m5", "m6"}));
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
+static void testReverseOrderQueue(FastCacheStandaloneClient &client) {
+    std::cout << "  testReverseOrderQueue... ";
+    try {
+        Key key = test_base::make_key("reverseOrderQueue");
+        if (client.existKey(key).get()) client.remove(key).get();
+        auto initial = make_initial("r", 4);
+        client.createQueue(key, nullptr, &initial).get();
+        free_content(initial);
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+
+        // reverse меняет только порядок выдачи: удаляется то же множество с головы
+        auto popped = to_strings_and_free(
+            client.getAndDeleteElementsInRangeUnordered(key, nullptr, QUEUE, 0, 1, true).get());
+        assert((popped == std::vector<std::string>{"r2", "r1"}));
+        std::cout << "PASSED\n";
+    } catch (const std::exception &e) {
+        std::cout << "FAILED: " << e.what() << "\n";
+    }
+}
+
 void testQueueOperations(FastCacheStandaloneClient &client) {
     std::cout << "=== Queue Operations Tests ===\n";
     testCreateEmptyQueue(client);
@@ -546,5 +716,12 @@ void testQueueOperations(FastCacheStandaloneClient &client) {
     testSetTtlAndGetTtlOnQueue(client);
     testWriteLockOnQueue(client);
     testReadLockOnQueue(client);
+    testPopQueueHeadFifo(client);
+    testPopQueueHeadDrains(client);
+    testPopQueueHeadEmpty(client);
+    testPopQueueHeadInvalidCount(client);
+    testPeekRangeQueue(client);
+    testMidRangePopQueue(client);
+    testReverseOrderQueue(client);
     std::cout << "Queue Operations: ALL PASSED\n\n";
 }
